@@ -1122,6 +1122,27 @@ fn main() {
         println!("{link}",);
     }
 
+    // Static ggml-cuda archives do not propagate CMake's private NCCL dependency.
+    // Mirror the exact NCCL library CMake selected so downstream Rust binaries link.
+    if cfg!(feature = "cuda") && !build_shared_libs {
+        let cmake_cache = build_dir.join("CMakeCache.txt");
+        if let Ok(cache_contents) = std::fs::read_to_string(cmake_cache) {
+            let nccl_enabled = cache_contents
+                .lines()
+                .any(|line| line == "GGML_CUDA_NCCL:BOOL=ON");
+            let nccl_library = cache_contents.lines().find_map(|line| {
+                line.strip_prefix("NCCL_LIBRARY:FILEPATH=")
+                    .filter(|path| !path.is_empty() && !path.ends_with("-NOTFOUND"))
+            });
+            if let (true, Some(nccl_library)) = (nccl_enabled, nccl_library) {
+                if let Some(parent) = Path::new(nccl_library).parent() {
+                    println!("cargo:rustc-link-search=native={}", parent.display());
+                }
+                println!("cargo:rustc-link-lib=dylib=nccl");
+            }
+        }
+    }
+
     // OpenMP
     if cfg!(feature = "openmp") && target_triple.contains("gnu") {
         if cfg!(feature = "static-openmp") {
