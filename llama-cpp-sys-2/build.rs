@@ -1125,7 +1125,7 @@ fn main() {
     // Static ggml-cuda archives do not propagate CMake's private NCCL dependency.
     // Mirror the exact NCCL library CMake selected so downstream Rust binaries link.
     if cfg!(feature = "cuda") && !build_shared_libs {
-        let cmake_cache = build_dir.join("CMakeCache.txt");
+        let cmake_cache = build_dir.join("build").join("CMakeCache.txt");
         if let Ok(cache_contents) = std::fs::read_to_string(cmake_cache) {
             let nccl_enabled = cache_contents
                 .lines()
